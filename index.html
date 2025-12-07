@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>随机分组生成器</title>
+  <!-- 引入Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  
+  <!-- 配置Tailwind自定义颜色 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            secondary: '#10B981',
+            accent: '#6366F1',
+            neutral: '#64748B'
+          },
+        },
+      }
+    }
+  </script>
+  
+  <!-- 自定义工具类 -->
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .group-card {
+        @apply bg-white rounded-lg shadow-md p-5 transition-all duration-300 hover:shadow-lg border-l-4;
+      }
+      .input-field {
+        @apply w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200;
+      }
+      .btn-generate {
+        @apply bg-primary hover:bg-primary/90 text-white font-medium py-3 px-6 rounded-lg shadow-md transition-all duration-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-primary/50 flex items-center justify-center;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div class="container mx-auto px-4 py-8 max-w-6xl">
+    <!-- 标题区域 -->
+    <header class="text-center mb-10">
+      <h1 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold text-gray-800 mb-3">
+        <i class="fa fa-random text-primary mr-3"></i>随机分组生成器
+      </h1>
+      <p class="text-gray-600 max-w-2xl mx-auto">快速将学生随机分组，支持自定义每组人数，结果即时展示</p>
+    </header>
+    
+    <!-- 主要内容区 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- 左侧：输入区域 -->
+      <div class="lg:col-span-1 space-y-6">
+        <div>
+          <label for="studentList" class="block text-gray-700 font-medium mb-2">
+            学生名单 <span class="text-gray-500 text-sm">(每行一个名字)</span>
+          </label>
+          <textarea 
+            id="studentList" 
+            class="input-field h-48 resize-y" 
+            placeholder="请输入或粘贴学生名单，每行一个名字...&#10;例如：&#10;张三&#10;李四&#10;王五&#10;赵六"
+          ></textarea>
+        </div>
+        
+        <div>
+          <label for="groupSize" class="block text-gray-700 font-medium mb-2">
+            每组人数
+          </label>
+          <input 
+            type="number" 
+            id="groupSize" 
+            class="input-field w-32" 
+            min="1" 
+            value="4"
+          >
+        </div>
+        
+        <button id="generateBtn" class="btn-generate w-full">
+          <i class="fa fa-refresh mr-2"></i> 开始随机分组
+        </button>
+        
+        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r">
+          <h3 class="font-bold text-blue-800 flex items-center">
+            <i class="fa fa-lightbulb-o mr-2"></i>使用说明
+          </h3>
+          <ul class="mt-2 text-blue-700 text-sm space-y-1">
+            <li>1. 在文本框中输入或粘贴学生名单</li>
+            <li>2. 设置每组的人数</li>
+            <li>3. 点击"开始随机分组"按钮</li>
+            <li>4. 每次点击按钮都会重新随机分组</li>
+          </ul>
+        </div>
+      </div>
+      
+      <!-- 右侧：结果展示区域 -->
+      <div class="lg:col-span-2">
+        <div id="resultContainer" class="bg-gray-50 rounded-xl p-6 min-h-[300px] flex flex-col items-center justify-center">
+          <!-- 初始状态提示 -->
+          <div id="initialMessage" class="text-center text-gray-500">
+            <i class="fa fa-users text-5xl mb-4 text-gray-300"></i>
+            <p>请输入学生名单并设置每组人数，然后点击"开始随机分组"按钮</p>
+          </div>
+          
+          <!-- 分组结果将在这里动态生成 -->
+          <div id="groupsResult" class="w-full hidden"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 页脚 -->
+    <footer class="mt-12 text-center text-gray-500 text-sm">
+      <p>© 2023 随机分组生成器 | 公平公正的随机算法</p>
+    </footer>
+  </div>
+
+  <script>
+    // 获取DOM元素
+    const studentListEl = document.getElementById('studentList');
+    const groupSizeEl = document.getElementById('groupSize');
+    const generateBtn = document.getElementById('generateBtn');
+    const resultContainer = document.getElementById('resultContainer');
+    const initialMessage = document.getElementById('initialMessage');
+    const groupsResult = document.getElementById('groupsResult');
+    
+    // 定义小组卡片的颜色
+    const groupColors = [
+      'border-primary bg-blue-50',
+      'border-secondary bg-green-50',
+      'border-accent bg-purple-50',
+      'border-amber-500 bg-amber-50',
+      'border-rose-500 bg-rose-50',
+      'border-teal-500 bg-teal-50',
+      'border-emerald-500 bg-emerald-50',
+      'border-violet-500 bg-violet-50'
+    ];
+    
+    // 生成随机分组
+    generateBtn.addEventListener('click', () => {
+      // 获取输入值
+      const studentList = studentListEl.value.trim();
+      const groupSize = parseInt(groupSizeEl.value) || 1;
+      
+      // 验证输入
+      if (!studentList) {
+        alert('请输入学生名单');
+        return;
+      }
+      
+      if (groupSize < 1) {
+        alert('每组人数必须至少为1');
+        return;
+      }
+      
+      // 处理学生名单
+      let students = studentList.split('\n')
+        .map(name => name.trim())
+        .filter(name => name); // 过滤空行
+      
+      if (students.length < 2) {
+        alert('请至少输入2名学生');
+        return;
+      }
+      
+      // 随机打乱学生顺序
+      const shuffledStudents = shuffleArray(students);
+      
+      // 生成分组
+      const groups = [];
+      for (let i = 0; i < shuffledStudents.length; i += groupSize) {
+        groups.push(shuffledStudents.slice(i, i + groupSize));
+      }
+      
+      // 显示分组结果
+      displayGroups(groups);
+    });
+    
+    // 随机打乱数组顺序
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+    
+    // 显示分组结果
+    function displayGroups(groups) {
+      // 隐藏初始提示，显示结果容器
+      initialMessage.classList.add('hidden');
+      groupsResult.classList.remove('hidden');
+      groupsResult.innerHTML = '';
+      
+      // 创建分组标题
+      const resultHeader = document.createElement('div');
+      resultHeader.className = 'mb-6 flex justify-between items-center';
+      resultHeader.innerHTML = `
+        <h2 class="text-xl font-bold text-gray-800">
+          <i class="fa fa-tasks text-primary mr-2"></i>分组结果
+        </h2>
+        <p class="text-gray-600 text-sm">共 ${groups.length} 组 | 总人数: ${groups.reduce((total, group) => total + group.length, 0)}</p>
+      `;
+      groupsResult.appendChild(resultHeader);
+      
+      // 创建分组网格
+      const groupsGrid = document.createElement('div');
+      groupsGrid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+      
+      // 为每个小组创建卡片
+      groups.forEach((group, index) => {
+        const groupLetter = String.fromCharCode(65 + index); // A, B, C...
+        const colorIndex = index % groupColors.length;
+        const groupCard = document.createElement('div');
+        groupCard.className = `group-card ${groupColors[colorIndex]}`;
+        
+        // 小组内容
+        let groupMembers = '';
+        group.forEach((member, i) => {
+          groupMembers += `
+            <li class="flex items-center py-1 border-b border-gray-100 last:border-0">
+              <span class="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center text-xs mr-2">${i + 1}</span>
+              ${member}
+            </li>
+          `;
+        });
+        
+        groupCard.innerHTML = `
+          <h3 class="font-bold text-lg mb-3 text-gray-800">Group ${groupLetter} <span class="text-sm font-normal text-gray-500">(${group.length}人)</span></h3>
+          <ul class="text-gray-700">
+            ${groupMembers}
+          </ul>
+        `;
+        
+        groupsGrid.appendChild(groupCard);
+      });
+      
+      groupsResult.appendChild(groupsGrid);
+      
+      // 添加动画效果
+      const cards = groupsGrid.querySelectorAll('.group-card');
+      cards.forEach((card, index) => {
+        setTimeout(() => {
+          card.classList.add('opacity-100', 'translate-y-0');
+          card.classList.remove('opacity-0', 'translate-y-4');
+        }, 100 * index);
+      });
+    }
+    
+    // 初始化页面样式
+    document.addEventListener('DOMContentLoaded', () => {
+      // 预设一些示例数据
+      const exampleStudents = [
+        '张三', '李四', '王五', '赵六',
+        '钱七', '孙八', '周九', '吴十',
+        '郑一', '王二', '陈三', '杨四'
+      ];
+      studentListEl.value = exampleStudents.join('\n');
+    });
+  </script>
+</body>
+</html>
